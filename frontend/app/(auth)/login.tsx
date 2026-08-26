@@ -57,13 +57,16 @@ export default function Login() {
     setLoading(true);
     try {
       if (cleanedEmail === 'jay@gmail.com') {
-        // Demo Admin bypass
+        // Admin Demo bypass
         setStep('otp');
       } else {
         // Real Supabase Email OTP
+        const redirectTo = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : undefined;
         const { error: sbError } = await supabase.auth.signInWithOtp({
           email: cleanedEmail,
           options: {
+            shouldCreateUser: true,
+            emailRedirectTo: redirectTo,
             data: {
               full_name: name.trim() || undefined,
             },
@@ -76,7 +79,7 @@ export default function Login() {
       }
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     } catch (e: any) {
-      setError(e.message || 'Failed to send OTP code');
+      setError(e.message || 'Failed to send verification code');
     } finally {
       setLoading(false);
     }
@@ -86,27 +89,29 @@ export default function Login() {
     setError(null);
     const cleanedEmail = email.trim().toLowerCase();
     const isAdmin = cleanedEmail === 'jay@gmail.com';
-    if (!isAdmin && otp.trim().length < 6) {
+    const inputOtp = otp.trim();
+
+    if (!isAdmin && inputOtp.length < 6) {
       setError('Enter the 6-digit code sent to your email');
       return;
     }
-    if (isAdmin && otp.trim().length === 0) {
-      setError('Enter your password');
+    if (isAdmin && inputOtp.length === 0) {
+      setError('Enter your admin password');
       return;
     }
     setLoading(true);
     try {
       if (isAdmin) {
-        if (otp.trim() !== '123456') {
+        if (inputOtp !== '123456') {
           throw new Error('Invalid admin password');
         }
-        const r = await api.verifyOtp(cleanedEmail, otp.trim(), name.trim() || undefined);
+        const r = await api.verifyOtp(cleanedEmail, inputOtp, name.trim() || undefined);
         await signIn(r.token, r.user);
       } else {
-        // Real Supabase Email OTP Verification
+        // Strict Supabase Email OTP Verification
         const { data: sbData, error: sbError } = await supabase.auth.verifyOtp({
           email: cleanedEmail,
-          token: otp.trim(),
+          token: inputOtp,
           type: 'email',
         });
         if (sbError) {
@@ -217,7 +222,6 @@ export default function Login() {
                 </>
               )}
             </Pressable>
-            <Text style={styles.hint}>Real email OTP via Supabase Auth</Text>
           </View>
         ) : (
           <View>
